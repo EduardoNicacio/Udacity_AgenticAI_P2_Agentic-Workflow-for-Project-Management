@@ -4,7 +4,7 @@ In this repo, you will find all the files and instructions required to complete 
 
 ## Getting Started
 
-The project needs to be completed in two phases and you will find starter code for both the phases inside the `starter` folder in this repo.
+The project needs to be completed in two phases and you will find starter code for both the phases inside the `phase_1` and `phase_2` folders in this repo.
 
 ## Dependencies
 
