@@ -79,9 +79,9 @@ Complete these steps in your test script to verify the functionality of the `Dir
 3. **Instantiate the Agent:** Create an instance of the `DirectPromptAgent` class named `direct_agent` using the loaded API key.
 4. **Prompt the Agent:** Send the following prompt to the agent, store the response, and print it:
 
-  ```txt
-  "What is the Capital of France?"
-  ```
+    ```txt
+    "What is the Capital of France?"
+    ```
 
 5. **Explain Knowledge Source:** Include a descriptive print statement explaining source of the knowledge the agent used to respond to your prompt (Hint: the agent uses general knowledge from the selected LLM model).
 
@@ -194,7 +194,7 @@ Complete the following steps in your test script to instantiate and test the `Kn
 
 ### 3.4 RAG Knowledge Prompt Agent
 
-The **RAG Knowledge Prompt Agent** uses retrieval-augmented generation for dynamic knowledge sourcing. You don't need to implement this, as the code has been provided. Feel free to go through the code if you are familiar with RAG. You can learn more about RAG [here](https://dl.acm.org/doi/abs/10.5555/3495724.3496517) and [here](https://en.wikipedia.org/wiki/Retrieval-augmented_generation).
+The **RAG Knowledge Prompt Agent** uses retrieval-augmented generation for dynamic knowledge sourcing. You don't need to implement this, as the code has been provided. Feel free to go through the code if you are familiar with RAG. You can learn more about RAG at[acm.org](https://dl.acm.org/doi/abs/10.5555/3495724.3496517) and at [wikipedia.org](https://en.wikipedia.org/wiki/Retrieval-augmented_generation).
 
 ---
 
