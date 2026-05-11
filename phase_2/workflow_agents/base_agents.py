@@ -22,7 +22,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(levelname)s - %(message)s",
     handlers=[
-        logging.FileHandler("logs/phase_2.log"),
+        logging.FileHandler("logs/agentic-workflow.log"),
         logging.StreamHandler(),
     ],
 )

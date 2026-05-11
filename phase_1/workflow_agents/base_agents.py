@@ -24,7 +24,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(levelname)s - %(message)s",
     handlers=[
-        logging.FileHandler("logs/phase_1.log"),
+        logging.FileHandler("logs/agentic-workflow.log"),
         logging.StreamHandler(),
     ],
 )
@@ -42,6 +42,7 @@ if not OPENAI_API_KEY:
     logger.warning("OPENAI_API_KEY is not set in environment variables.")
 OPENAI_BASE_URL = "https://openai.vocareum.com/v1"
 OPENAI_BASE_MODEL = "gpt-3.5-turbo"
+
 MISSING_OPENAI_API_KEY = "Missing OpenAI API key"
 
 # ------------------------------------------------------------
@@ -219,8 +220,8 @@ class RAGKnowledgePromptAgent:
         self,
         openai_api_key: str,
         persona: str,
-        chunk_size: int = 2000,
-        chunk_overlap: int = 100,
+        chunk_size: int = 1024,
+        chunk_overlap: int = 256,
     ):
         self.persona = persona
         self.chunk_size = chunk_size
@@ -343,7 +344,7 @@ class RAGKnowledgePromptAgent:
         df["embeddings"] = df["text"].apply(embed_text)
 
         # Drop rows where embedding failed
-        df.dropna(subset=["embeddings"], inplace=True)
+        df.dropna(subset=["embeddings"], inplace=False)
 
         try:
             df.to_csv(
@@ -383,7 +384,7 @@ class RAGKnowledgePromptAgent:
                 return None
 
         df["embeddings"] = df["embeddings"].apply(parse_embedding)  # type: ignore
-        df.dropna(subset=["embeddings"], inplace=True)
+        df.dropna(subset=["embeddings"], inplace=False)
 
         if df.empty:
             logger.error("No valid embeddings available for similarity search.")
