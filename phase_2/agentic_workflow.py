@@ -12,11 +12,15 @@ It uses four types of agents:
 
 The workflow proceeds as follows:
 
-* The user supplies a prompt describing what they want (e.g., “What would the development tasks for this product be?”).
+* The user supplies a prompt describing what they want (e.g., a complete development plan
+  containing user stories, product features, and engineering tasks).
 * `ActionPlanningAgent` extracts actionable steps from that prompt.
 * For each step, `RoutingAgent` determines which role should handle it and calls the corresponding support function.
 * Each support function obtains a response from its Knowledge agent and then validates it with its Evaluation agent.
-* The final validated output is printed.
+  Earlier artifacts (user stories, product features) are shared between steps through a small
+  `workflow_context` dictionary so that each role builds on the work of the previous roles.
+* A consolidated final plan is printed containing all three required components:
+  user stories, product features, and engineering tasks for the Email Router.
 
 The script is intended to be run as a standalone module. All configuration (API keys, file paths) is loaded from environment variables or local files.
 """
@@ -121,11 +125,11 @@ try:
     persona_product_manager_eval = (
         "You are an evaluation agent that checks the answers of other worker agents."
     )
-    evaluation_criteria_product_manager = """
-        The answer should be user stories that follow this structure:
-        As a [type of user], I want [an action or feature] so that [benefit/value].
-        Each story should be clear, concise, and focused on a specific user need or functionality.
-    """
+    evaluation_criteria_product_manager = (
+        "The answer should be stories that follow the following structure: "
+        "As a [type of user], I want [an action or feature] so that [benefit/value]. "
+        "The stories must be specific to the Email Router product described in its specification."
+    )
     product_manager_evaluation_agent = EvaluationAgent(
         openai_api_key=OPENAI_API_KEY,
         persona=persona_product_manager_eval,
@@ -136,7 +140,14 @@ try:
 
     # Program Manager - Knowledge Augmented Prompt Agent
     persona_program_manager = "You are a Program Manager, you are responsible for defining the features for a product."
-    knowledge_program_manager = "Features of a product are defined by organizing similar user stories into cohesive groups."
+    knowledge_program_manager = (
+        "Features of a product are defined by organizing similar user stories into cohesive groups. "
+        "Every feature must be specific to the product described in the specification below and must "
+        "be written as four lines that each start with exactly one of these labels: "
+        "'Feature Name:', 'Description:', 'Key Functionality:', 'User Benefit:'. "
+        "Do not rename the labels and do not use markdown headings instead of them. \n"
+        f"{product_spec}"
+    )
     program_manager_knowledge_agent = KnowledgeAugmentedPromptAgent(
         openai_api_key=OPENAI_API_KEY,
         persona=persona_program_manager,
@@ -155,7 +166,14 @@ try:
             "Feature Name: A clear, concise title that identifies the capability\n"
             "Description: A brief explanation of what the feature does and its purpose\n"
             "Key Functionality: The specific capabilities or actions the feature provides\n"
-            "User Benefit: How this feature creates value for the user"
+            "User Benefit: How this feature creates value for the user\n"
+            "Every feature must contain all four fields labeled exactly 'Feature Name:', "
+            "'Description:', 'Key Functionality:', and 'User Benefit:'; a feature that renames a "
+            "label (for example writes 'Feature 1:' as a heading instead of 'Feature Name:') or "
+            "omits a field does not meet the criteria. In addition, every feature must be specific "
+            "to the Email Router product (for example email ingestion, message classification and "
+            "routing logic, response generation, or the monitoring dashboard), not a generic "
+            "software feature."
         ),
         worker_agent=program_manager_knowledge_agent,
         max_interactions=10,
@@ -163,7 +181,20 @@ try:
 
     # Development Engineer - Knowledge Augmented Prompt Agent
     persona_dev_engineer = "You are a Development Engineer, you are responsible for defining the development tasks for a product."
-    knowledge_dev_engineer = "Development tasks are defined by identifying what needs to be built to implement each user story."
+    knowledge_dev_engineer = (
+        "Development tasks are defined by identifying what needs to be built to implement each user story. "
+        "Every task must be specific to the Email Router product described in the specification below and "
+        "must target real components of that product, such as email ingestion, message classification and "
+        "routing logic, response generation, knowledge base integration, and the monitoring dashboard. "
+        "Each task must contain all seven of these fields, in this order, each on its own line and each "
+        "starting with exactly this label: 'Task ID:', 'Task Title:', 'Related User Story:', "
+        "'Description:', 'Acceptance Criteria:', 'Estimated Effort:', 'Dependencies:'. "
+        "Never rename a label (for example write 'Task Title:', not 'Task:') and never omit the "
+        "'Description:' field. The Related User Story field must quote the user story the task "
+        "implements using the full form: "
+        "As a [type of user], I want [an action or feature] so that [benefit/value]. \n"
+        f"{product_spec}"
+    )
     development_engineer_knowledge_agent = KnowledgeAugmentedPromptAgent(
         openai_api_key=OPENAI_API_KEY,
         persona=persona_dev_engineer,
@@ -185,7 +216,17 @@ try:
             "Description: Detailed explanation of the technical work required\n"
             "Acceptance Criteria: Specific requirements that must be met for completion\n"
             "Estimated Effort: Time or complexity estimation\n"
-            "Dependencies: Any tasks that must be completed first"
+            "Dependencies: Any tasks that must be completed first\n"
+            "Every task must contain all seven fields labeled exactly 'Task ID:', 'Task Title:', "
+            "'Related User Story:', 'Description:', 'Acceptance Criteria:', 'Estimated Effort:', "
+            "and 'Dependencies:'; a task that renames a label (for example 'Task:' instead of "
+            "'Task Title:') or omits a field such as 'Description:' does not meet the criteria. "
+            "In addition, every task must be specific to the Email Router product (for example email "
+            "ingestion, message classification and routing logic, response generation, knowledge base "
+            "integration, or the monitoring dashboard). Generic tasks such as user authentication, "
+            "password reset, or user profile pages are not acceptable. The Related User Story field "
+            "must quote an actual user story from the plan in the form: "
+            "As a [type of user], I want [an action or feature] so that [benefit/value]."
         ),
         worker_agent=development_engineer_knowledge_agent,
         max_interactions=10,
@@ -193,6 +234,28 @@ try:
 except Exception as e:
     logger.exception("Failed to instantiate one or more agents.")
     sys.exit(1)
+
+# ------------------------------------------------------------------
+# Shared workflow context
+# ------------------------------------------------------------------
+
+# Carries validated artifacts from one step to the next so that each role
+# builds on the previous role's work: the Program Manager groups the user
+# stories generated by the Product Manager into features, and the Development
+# Engineer maps its tasks back to those stories and features.
+workflow_context = {
+    "user_stories": "",
+    "product_features": "",
+}
+
+# The first validated artifact produced by each role; assembled into the
+# consolidated final plan printed at the end of the workflow.
+role_outputs = {
+    "Product Manager": "",
+    "Program Manager": "",
+    "Development Engineer": "",
+}
+
 
 # ------------------------------------------------------------------
 # Support functions for routing
@@ -212,6 +275,8 @@ def product_manager_support_function(query: str) -> str:
     -------
     str
         The validated user stories produced by the Product Manager Knowledge agent.
+        The stories are also stored in ``workflow_context`` and ``role_outputs`` so
+        the Program Manager and Development Engineer can build on them.
     """
     print(f"Product Manager support function called with query: {query}")
     try:
@@ -227,8 +292,15 @@ def product_manager_support_function(query: str) -> str:
     except Exception as e:
         logger.exception("Error while evaluating user stories.")
         return f"[ERROR] Failed to evaluate user stories for query: {query}"
-    
-    return model_evaluation.get("final_response", "")
+
+    final_response = model_evaluation.get("final_response", "")
+    if final_response:
+        # Keep the first validated story set; it is the canonical one for the plan.
+        if not workflow_context["user_stories"]:
+            workflow_context["user_stories"] = final_response
+        if not role_outputs["Product Manager"]:
+            role_outputs["Product Manager"] = final_response
+    return final_response
 
 
 def program_manager_support_function(query: str) -> str:
@@ -244,10 +316,25 @@ def program_manager_support_function(query: str) -> str:
     -------
     str
         The validated feature set produced by the Program Manager Knowledge agent.
+        The features are also stored in ``workflow_context`` and ``role_outputs`` so
+        the Development Engineer can map its tasks to them.
     """
     print(f"Program Manager support function called with query: {query}")
+
+    # Ground the feature definitions in the user stories generated earlier in
+    # the run, so features group the plan's actual stories (falls back to the
+    # product spec in the agent's knowledge if no stories exist yet).
+    enriched_query = query
+    if workflow_context["user_stories"]:
+        enriched_query = (
+            "Group the following user stories into product features for the Email Router. "
+            "Follow the required feature structure.\n\n"
+            f"User stories:\n{workflow_context['user_stories']}\n\n"
+            f"Step to perform: {query}"
+        )
+
     try:
-        agent_response = program_manager_knowledge_agent.respond(input_text=query)
+        agent_response = program_manager_knowledge_agent.respond(input_text=enriched_query)
         print(f"Knowledge agent response (ProgMgr): {agent_response}")  # type: ignore
     except Exception as e:
         logger.exception("Error while generating features.")
@@ -259,8 +346,14 @@ def program_manager_support_function(query: str) -> str:
     except Exception as e:
         logger.exception("Error while evaluating features.")
         return f"[ERROR] Failed to evaluate features for query: {query}"
-    
-    return model_evaluation.get("final_response", "")
+
+    final_response = model_evaluation.get("final_response", "")
+    if final_response:
+        if not workflow_context["product_features"]:
+            workflow_context["product_features"] = final_response
+        if not role_outputs["Program Manager"]:
+            role_outputs["Program Manager"] = final_response
+    return final_response
 
 
 def development_engineer_support_function(query: str) -> str:
@@ -276,10 +369,31 @@ def development_engineer_support_function(query: str) -> str:
     -------
     str
         The validated list of development tasks produced by the Development Engineer Knowledge agent.
+        The tasks are also stored in ``role_outputs`` for the consolidated final plan.
     """
     print(f"Development Engineer support function called with query: {query}")
+
+    # Ground the tasks in the artifacts generated earlier in the run so every
+    # task maps to a real Email Router user story and feature (falls back to
+    # the product spec in the agent's knowledge if no artifacts exist yet).
+    context_parts = []
+    if workflow_context["user_stories"]:
+        context_parts.append(f"User stories:\n{workflow_context['user_stories']}")
+    if workflow_context["product_features"]:
+        context_parts.append(f"Product features:\n{workflow_context['product_features']}")
+
+    enriched_query = query
+    if context_parts:
+        enriched_query = (
+            "Define the engineering tasks for the Email Router based on this context. "
+            "Each task must reference the user story it implements by quoting it in the "
+            "'Related User Story' field.\n\n"
+            + "\n\n".join(context_parts)
+            + f"\n\nStep to perform: {query}"
+        )
+
     try:
-        agent_response = development_engineer_knowledge_agent.respond(input_text=query)
+        agent_response = development_engineer_knowledge_agent.respond(input_text=enriched_query)
         print(f"Knowledge agent response (DevEng): {agent_response}")  # type: ignore
     except Exception as e:
         logger.exception("Error while generating tasks.")
@@ -291,8 +405,11 @@ def development_engineer_support_function(query: str) -> str:
     except Exception as e:
         logger.exception("Error while evaluating tasks.")
         return f"[ERROR] Failed to evaluate tasks for query: {query}"
-    
-    return model_evaluation.get("final_response", "")
+
+    final_response = model_evaluation.get("final_response", "")
+    if final_response and not role_outputs["Development Engineer"]:
+        role_outputs["Development Engineer"] = final_response
+    return final_response
 
 
 # ------------------------------------------------------------------
@@ -305,17 +422,34 @@ try:
         agents=[
             {
                 "name": "Product Manager",
-                "description": "Routes to the Product Manager support function for user story extraction.",
+                "description": (
+                    "Responsible for defining product personas and user stories only, by writing "
+                    "sentences for the users of the product that start with 'As a' in the form: "
+                    "As a [type of user], I want [an action or feature] so that [benefit/value]. "
+                    "Reads the product specification to identify the users of the product. "
+                    "Does not define features or tasks. Does not group stories."
+                ),
                 "func": product_manager_support_function,
             },
             {
                 "name": "Program Manager",
-                "description": "Routes to the Program Manager support function for feature extraction.",
+                "description": (
+                    "Responsible for defining product features only, by grouping related user "
+                    "stories into cohesive groups. Describes every feature with a Feature Name, "
+                    "a Description, Key Functionality, and a User Benefit. "
+                    "Does not define user stories. Does not define engineering tasks."
+                ),
                 "func": program_manager_support_function,
             },
             {
                 "name": "Development Engineer",
-                "description": "Routes to the Development Engineer support function for task extraction.",
+                "description": (
+                    "Responsible for defining development and engineering tasks only, by breaking "
+                    "each user story into the concrete engineering work needed to build it. "
+                    "Describes every task with a Task ID, Task Title, Related User Story, "
+                    "Description, Acceptance Criteria, Estimated Effort, and Dependencies. "
+                    "Does not define user stories. Does not define product features."
+                ),
                 "func": development_engineer_support_function,
             },
         ],
@@ -330,7 +464,13 @@ except Exception as e:
 
 print("*** Workflow execution started. ***\n\n")
 
-workflow_prompt = "What would the development tasks for this product be?"
+# Ask for a full plan so the ActionPlanningAgent extracts one step per plan
+# component (user stories, product features, engineering tasks); each step is
+# then routed to the role that owns that component.
+workflow_prompt = (
+    "Create a complete development plan for the Email Router product. "
+    "The plan must include three parts: user stories, product features, and engineering tasks."
+)
 print(f"Workflow prompt: {workflow_prompt}")
 
 try:
@@ -354,8 +494,26 @@ try:
         print(f"Result of step '{step}': {result}")
 
     if completed_steps:
-        final_output = completed_steps[-1]
-        print(f"Final output: {final_output}")
+        # Consolidated final output: the plan must contain user stories, product
+        # features, AND engineering tasks, so the validated artifact produced by
+        # each role is assembled into a single plan instead of printing only the
+        # last completed step.
+        sections = [
+            ("USER STORIES (Product Manager)", role_outputs["Product Manager"]),
+            ("PRODUCT FEATURES (Program Manager)", role_outputs["Program Manager"]),
+            ("ENGINEERING TASKS (Development Engineer)", role_outputs["Development Engineer"]),
+        ]
+        missing_roles = [title for title, body in sections if not body]
+        if missing_roles:
+            logger.warning(
+                "Workflow finished without output from: %s",
+                ", ".join(missing_roles),
+            )
+
+        final_output = "\n\n".join(
+            f"=== {title} ===\n{body}" for title, body in sections if body
+        )
+        print(f"Final output:\n{final_output}")
         print("\n*** Workflow execution completed ***\n")
 except Exception as e:
     logger.exception("An unexpected error occurred during workflow execution.")

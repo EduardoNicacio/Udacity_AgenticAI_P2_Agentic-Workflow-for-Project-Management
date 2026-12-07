@@ -100,3 +100,19 @@ Follow the `TODO` comments in the `agentic_workflow.py` starter code. Below are 
     * After processing all steps, print the final output of the workflow, which is usually the last item in the `completed_steps` list.
 
 This structured approach will guide you in building a functional agentic workflow. Good luck!
+
+## What this workflow produces
+
+Run the workflow from this folder with `python agentic_workflow.py`. The script then:
+
+1. Uses the `ActionPlanningAgent` to extract the plan steps from `workflow_prompt` (one step each for user stories, product features, and engineering tasks).
+2. Routes every step to the role that owns it with the `RoutingAgent` (Product Manager → user stories, Program Manager → product features, Development Engineer → engineering tasks).
+3. Shares artifacts between steps through the `workflow_context` dictionary, so the Program Manager groups the Product Manager's actual user stories into features and the Development Engineer maps every task back to a real story (`Related User Story: As a ...`).
+4. Prints a consolidated `Final output:` containing all three required components:
+   - `=== USER STORIES (Product Manager) ===` — stories in the form "As a [type of user], I want [an action or feature] so that [benefit/value]."
+   - `=== PRODUCT FEATURES (Program Manager) ===` — features labeled `Feature Name:`, `Description:`, `Key Functionality:`, `User Benefit:`.
+   - `=== ENGINEERING TASKS (Development Engineer) ===` — tasks labeled `Task ID:`, `Task Title:`, `Related User Story:`, `Description:`, `Acceptance Criteria:`, `Estimated Effort:`, `Dependencies:`.
+
+A captured run of the workflow is stored in `test_output/agentic_workflow_response.txt`.
+
+> **Model note:** Vocareum disabled `gpt-3.5-turbo` for this workspace, so the chat model used by the agents in `workflow_agents/base_agents.py` was switched to `gpt-4o-mini`. Routing embeddings still use `text-embedding-3-large` as required.

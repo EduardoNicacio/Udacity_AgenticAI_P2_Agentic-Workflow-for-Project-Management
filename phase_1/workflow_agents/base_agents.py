@@ -41,7 +41,7 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 if not OPENAI_API_KEY:
     logger.warning("OPENAI_API_KEY is not set in environment variables.")
 OPENAI_BASE_URL = "https://openai.vocareum.com/v1"
-OPENAI_BASE_MODEL = "gpt-3.5-turbo"
+OPENAI_BASE_MODEL = "gpt-4o-mini"
 
 MISSING_OPENAI_API_KEY = "Missing OpenAI API key"
 

@@ -39,7 +39,7 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 if not OPENAI_API_KEY:
     logger.warning("OPENAI_API_KEY is not set in environment variables.")
 OPENAI_BASE_URL = "https://openai.vocareum.com/v1"
-OPENAI_BASE_MODEL = "gpt-3.5-turbo"
+OPENAI_BASE_MODEL = "gpt-4o-mini"
 
 MISSING_OPENAI_API_KEY = "Missing OpenAI API key"
 NO_RELEVANT_KNOWLEDGE_FOUND = "No relevant knowledge found."
@@ -737,7 +737,7 @@ class ActionPlanningAgent:
         self.knowledge = knowledge
 
     def extract_steps_from_prompt(self, prompt):
-        """Generate a response using the "gpt-3.5-turbo" model."""
+        """Generate a response using the "gpt-4o-mini" model."""
         try:
             client = OpenAI(
                 api_key=self.openai_api_key,
